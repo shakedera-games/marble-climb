@@ -1,0 +1,1422 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ビー玉のぼり　穴の配置で遊ぶ</title>
+<style>
+  :root{
+    --bg:#f6f5f1; --panel:#fff; --ink:#23211d; --muted:#6c675f; --line:#d9d5cc;
+    --surface-1:#fcfcfb;
+    --text-primary:#0b0b0b; --text-secondary:#52514e;
+    --series-1:#2a78d6;
+    --gold:#d8ae26; --red:#c62d2d; --yellow:#e8bf10; --blue:#2766cc;
+    --ok:#2e7d4f; --warn:#b4750d; --err:#c62d2d;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font-family:"Yu Gothic UI","Hiragino Kaku Gothic ProN",system-ui,sans-serif;
+       font-size:14px;line-height:1.7}
+  header{padding:18px 24px 12px;border-bottom:1px solid var(--line)}
+  h1{margin:0;font-size:20px}
+  header p{margin:4px 0 0;color:var(--muted);font-size:13px}
+  .wrap{display:grid;grid-template-columns:auto minmax(420px,1fr);gap:20px;
+        padding:20px 24px 60px;align-items:start}
+  @media (max-width:980px){.wrap{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+  .card + .card{margin-top:16px}
+  .card h2{margin:0 0 12px;font-size:12px;letter-spacing:.08em;color:var(--muted);font-weight:600}
+  canvas{display:block;border-radius:6px;background:#efece4}
+
+  .pads{display:grid;grid-template-columns:1fr 1fr;gap:10px 40px;margin-top:14px}
+  .pad{display:flex;flex-direction:column;align-items:center;gap:6px}
+  .key{width:64px;height:48px;border:1px solid var(--line);border-radius:8px;background:#fff;
+       font:inherit;font-size:19px;font-weight:700;cursor:pointer;user-select:none;
+       display:flex;align-items:center;justify-content:center;flex-direction:column;line-height:1}
+  .key small{font-size:10px;font-weight:400;color:var(--muted);margin-top:3px}
+  .key.on{background:var(--series-1);color:#fff;border-color:var(--series-1)}
+  .key.on small{color:#e3eefc}
+  .padlab{font-size:11px;color:var(--muted);letter-spacing:.1em}
+
+  .hud{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+  .tile{background:#faf9f6;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+  .tile .k{font-size:10.5px;color:var(--muted);letter-spacing:.04em}
+  .tile .v{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.25}
+  .tile .v small{font-size:11px;font-weight:400;color:var(--muted)}
+
+  .ctl{display:grid;grid-template-columns:auto 1fr 60px;gap:7px 12px;align-items:center}
+  .ctl label{font-size:12.5px;white-space:nowrap}
+  .ctl output{font-variant-numeric:tabular-nums;text-align:right;color:var(--muted);font-size:12.5px}
+  input[type=range]{width:100%}
+  select{font:inherit;font-size:13px;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:#fff}
+  button{font:inherit;font-size:13px;padding:7px 15px;border:1px solid var(--line);
+         border-radius:7px;background:#fff;cursor:pointer}
+  button:hover{background:#f0eee9}
+  button.primary{background:var(--series-1);border-color:var(--series-1);color:#fff}
+  button.primary:hover{filter:brightness(1.08)}
+  button:disabled{opacity:.5;cursor:default}
+  .row-btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:5px 7px;border-bottom:1px solid var(--line);text-align:left}
+  th{color:var(--muted);font-weight:600;font-size:11.5px}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  tr.me td{background:#f2f6fd}
+  .hint{color:var(--muted);font-size:12.5px;margin:10px 0 0}
+  .msg{padding:8px 12px;border-radius:7px;font-size:13px;margin-bottom:8px}
+  .msg.ok{background:#e8f3ec;color:var(--ok)}
+  .msg.warn{background:#fdf2df;color:var(--warn)}
+  .msg.err{background:#fbe9e9;color:var(--err)}
+  .chart{background:var(--surface-1);border-radius:8px;padding:4px 0 0}
+  .log{font-size:12.5px;color:var(--muted);max-height:96px;overflow:auto;margin-top:10px;
+       font-variant-numeric:tabular-nums}
+  .log b{color:var(--ink)}
+  .tabs{display:flex;gap:6px;padding:10px 24px 0}
+  .tab{font:inherit;font-size:14px;font-weight:700;padding:9px 20px;border:1px solid var(--line);
+       border-bottom:none;border-radius:9px 9px 0 0;background:#eae7e0;color:var(--muted);cursor:pointer}
+  .tab.on{background:var(--panel);color:var(--ink);box-shadow:0 -2px 0 var(--series-1) inset}
+  #edSvg{display:block;background:#efece4;border-radius:6px;cursor:crosshair;
+         touch-action:none;user-select:none}
+  .tool{font:inherit;font-size:13px;padding:6px 12px;border:1px solid var(--line);
+        border-radius:7px;background:#fff;cursor:pointer;display:flex;align-items:center;gap:6px}
+  .tool.sel{border-color:#2766cc;box-shadow:inset 0 0 0 1px #2766cc;font-weight:700}
+  .webbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;
+          padding:8px 10px;background:#f4f2ec;border:1px solid var(--line);border-radius:8px;
+          font-size:13px}
+  .webbar input[type=range]{width:150px}
+  .webbar output{font-variant-numeric:tabular-nums;font-weight:700;min-width:58px}
+  .webbar .chk{display:flex;align-items:center;gap:5px;cursor:pointer}
+  .tool i{width:13px;height:13px;border-radius:50%;display:inline-block}
+  kbd{background:#efece4;border:1px solid var(--line);border-bottom-width:2px;
+      border-radius:4px;padding:0 5px;font-family:inherit;font-size:11.5px}
+  .wrap>div{min-width:0} canvas,#edSvg{max-width:100%;height:auto}
+  .key{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none}
+  @media (max-width:980px){.wrap{grid-template-columns:minmax(0,1fr)}}
+  @media (max-width:600px){.wrap{padding:14px 12px 48px}header{padding:12px 14px}.tabs{padding:10px 12px 0}.card{padding:12px}#cv{width:100%}
+    .ctl{grid-template-columns:auto minmax(0,1fr) 74px;gap:12px 10px}.pads{gap:10px 16px}.key{width:100%;height:60px}.pad{width:100%}button,.tool{min-height:44px}#edTbl{font-size:12px}.webbar input[type=range]{width:100%}}
+  @media print{ body{background:#fff} .noprint{display:none!important} }
+</style>
+</head>
+<body>
+<header>
+  <p style="margin:0 0 6px"><a href="./" style="display:inline-block;padding:10px 0;font-size:14px">← データのページへもどる</a></p>
+  <h1>ビー玉のぼり　穴の配置で遊ぶ</h1>
+  <p><b>盤をつくる</b>と<b>あそぶ</b>が一つになっています。上のタブで切り替えてください。
+     「盤をつくる」で穴を置いて、そのまま「この盤で遊ぶ」を押せば A/Z/K/M で試せます。<br>
+     <b>はしごルール</b>：①→②→③→④→⑤ の順に入れる。
+     べつの番号穴に入っても球は減らずやり直し、<b>黒いはずれ穴に入ったときだけ のこり球が 1 つ減る</b>（3球）。<br>
+     画面の中の計算なので、<b>実物の動きとはちがいます</b>。実物の棒はもっとすべりが悪く、玉は止まっていて急に走り出しました。</p>
+</header>
+
+<div class="tabs noprint">
+  <button class="tab on" id="tabPlay">あそぶ</button>
+  <button class="tab" id="tabEdit">盤をつくる</button>
+</div>
+
+<!-- ============ 設計モード ============ -->
+<div class="wrap" id="editView" style="display:none">
+  <div>
+    <div class="card">
+      <div class="tools" id="edTools" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"></div>
+      <div class="webbar">
+        <label for="edWeb">最低肉厚</label>
+        <input type="range" id="edWeb" min="1.8" max="10" step="0.1" value="3">
+        <output id="edWebOut">3.0 mm</output>
+        <label class="chk"><input type="checkbox" id="edMerge"> 穴を重ねてよい</label>
+        <span class="hint" style="margin:0" id="edWebNote"></span>
+      </div>
+      <svg id="edSvg" width="480" height="672" viewBox="0 0 300 420"></svg>
+      <p class="hint">
+        <kbd>クリック</kbd>選んだ種類を置く／塗る（指でもできます）
+        （<b style="color:var(--err)">赤いときは置けません</b>）　
+        <kbd>ドラッグ</kbd>動かす　<kbd>右クリック</kbd>消す　
+        <kbd>Z</kbd>ひとつ戻す
+      </p>
+      <p class="hint">
+        <b>【最低肉厚】そのまま「通り道の幅」です。</b>
+        横に並んだ 2つの穴のあいだを玉の中心が通れる幅は、
+        穴の大きさに関係なく <b>肉厚と同じ</b>（玉は盤に1点で接するため）。<br>
+        肉厚 8mm なら通り道 8mm、<b>3mm にすればほぼ壁</b>になります。<br>印刷の下限はスライサーの押出幅次第（0.4mm ノズルで 0.40〜0.45mm）。<b>3.0mm が推奨</b>で、それより絞るなら W=0.9〜3.0mm のくし型テストピースを1枚刷って指で折ってから決めてください。
+        穴を重ねるとひょうたん形の長穴になり、完全な壁になります。
+      </p>
+    </div>
+  </div>
+  <div>
+    <div class="card"><h2>3Dプリントの検査</h2><div id="edChecks"></div></div>
+    <div class="card">
+      <h2>番号穴（① が一番やさしい）</h2>
+      <table id="edTbl"><thead><tr>
+        <th>番号</th><th class="num">位置</th><th class="num">到達の狭さ</th>
+        <th class="num">囲まれ</th><th>判定</th>
+      </tr></thead><tbody></tbody></table>
+      <p class="hint">
+        <b>「到達の狭さ」</b>＝スタートからその穴まで行く経路で、
+        一番余裕の無い地点の余裕。<b>小さいほど難しい</b>。<br>
+        「囲まれ」＝半径70mm以内の他の穴の数。
+      </p>
+    </div>
+    <div class="card">
+      <h2>盤ぜんたい</h2>
+      <div id="edStats" class="hint"></div>
+      <div class="row-btns">
+        <button class="primary" id="edPlay">この盤で遊ぶ</button>
+        <button id="edNum">番号を自動で振る</button>
+        <button id="edAuto">自動生成</button>
+        <button id="edHon">実物の盤にもどす</button>
+        <button id="edClear">全部消す</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>保存・読み込み</h2>
+      <div class="row-btns" style="margin-top:0">
+        <button id="edJson">JSON を出力</button>
+        <button id="edLoad">JSON を読み込む</button>
+        <button id="edScad">OpenSCAD を出力</button>
+      </div>
+      <textarea id="edOut" spellcheck="false" style="width:100%;height:120px;
+        font-family:Consolas,monospace;font-size:11.5px;border:1px solid var(--line);
+        border-radius:6px;padding:8px;background:#fbfaf8;margin-top:8px"></textarea>
+    </div>
+  </div>
+</div>
+
+<div class="wrap" id="playView">
+  <!-- ============ 左：プレイ ============ -->
+  <div>
+    <div class="card">
+      <h2>プレイ（A / Z ・ K / M）</h2>
+      <canvas id="cv" width="384" height="538"></canvas>
+
+      <div class="pads">
+        <div class="pad">
+          <button class="key" id="kA" data-key="a">A<small>左 ▲</small></button>
+          <button class="key" id="kZ" data-key="z">Z<small>左 ▼</small></button>
+          <span class="padlab">ひだり</span>
+        </div>
+        <div class="pad">
+          <button class="key" id="kK" data-key="k">K<small>右 ▲</small></button>
+          <button class="key" id="kM" data-key="m">M<small>右 ▼</small></button>
+          <span class="padlab">みぎ</span>
+        </div>
+      </div>
+
+      <div class="hud">
+        <div class="tile" style="background:#eef4fd;border-color:#9dbdf0">
+          <div class="k">いま狙う穴</div><div class="v" id="hTarget">①</div></div>
+        <div class="tile"><div class="k">のこり球</div><div class="v" id="hBall">●●●</div></div>
+        <div class="tile"><div class="k">到達レベル</div><div class="v" id="hScore">0 <small>/ 5</small></div></div>
+        <div class="tile"><div class="k">経過</div><div class="v" id="hTime">0.0 <small>秒</small></div></div>
+        <div class="tile"><div class="k">左の高さ</div><div class="v" id="hL">30 <small>mm</small></div></div>
+        <div class="tile"><div class="k">右の高さ</div><div class="v" id="hR">30 <small>mm</small></div></div>
+        <div class="tile"><div class="k">傾き</div><div class="v" id="hTilt">0 <small>mm</small></div></div>
+      </div>
+
+      <div class="row-btns noprint">
+        <button class="primary" id="btnStart">最初から</button>
+        <button id="btnReturn">もどす（R）</button>
+        <label style="font-size:12.5px;display:flex;align-items:center;gap:6px">
+          <input type="checkbox" id="chkRoute" checked> ルート
+        </label>
+        <label style="font-size:12.5px;display:flex;align-items:center;gap:6px">
+          <input type="checkbox" id="chkGhost"> 通れる幅
+        </label>
+      </div>
+      <div class="log" id="log"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 右：設定と一括実行 ============ -->
+  <div>
+    <div class="card noprint">
+      <h2>物理・機構パラメータ</h2>
+      <div class="ctl">
+        <label for="pTilt">盤の傾き</label>
+        <input type="range" id="pTilt" min="55" max="85" step="1" value="70">
+        <output id="pTiltOut"></output>
+        <label for="pSpeed">操作の速さ</label>
+        <input type="range" id="pSpeed" min="10" max="60" step="1" value="30">
+        <output id="pSpeedOut"></output>
+        <label for="pTiltMax">最大の傾き</label>
+        <input type="range" id="pTiltMax" min="20" max="110" step="5" value="70">
+        <output id="pTiltMaxOut"></output>
+        <label for="pFric">ころがり抵抗</label>
+        <input type="range" id="pFric" min="0" max="200" step="10" value="60">
+        <output id="pFricOut"></output>
+        <label for="pCatch">ふちのくわえ込み</label>
+        <input type="range" id="pCatch" min="0" max="100" step="5" value="100">
+        <output id="pCatchOut"></output>
+        <label for="pLimit">1球の制限時間</label>
+        <input type="range" id="pLimit" min="20" max="120" step="5" value="60">
+        <output id="pLimitOut"></output>
+      </div>
+      <p class="hint">
+        「操作の速さ」は、実物のプログラムと同じ 30mm/秒。「最大の傾き」は左右の高さの差の上限 70mm。<br>
+        ころがり抵抗は「棒を何 mm 傾けたら玉が動き出すか」に効きます
+        （<b id="fricNote"></b> mm より大きく傾けると転がり出す）。<br>
+        <b>ふちのくわえ込み</b>＝穴のふちが玉を中心へ引き寄せる力の倍率。
+        いまの Φ22 では危険半径 <b id="catchNote">11.0</b> mm。<br>
+        <b style="color:var(--series-1)">★ 落ちやすさは「盤の傾き」で変わります。</b>
+        傾き <b id="tNote1"></b> なら、盤に垂直な重力は g×cos θ＝<b id="tNote2"></b> g。
+        玉が Φ22 の穴に沈み切るのに <b id="tNote3"></b> 秒かかるので、
+        横に <b id="tNote4"></b> mm/秒 より速い玉は穴を飛び越します
+        （Φ29 は <b id="tNote5"></b> mm/秒）。<b>盤を立てるほど ↓ 落ちにくく、しかも玉は速くなります。</b><br>
+        <b>この値は机上では決まらないので、テストピースで実測すること。</b>
+      </p>
+    </div>
+
+  </div>
+</div>
+
+<script>
+/* =====================================================================
+   1. 盤のデータ（params.scad と同じ）
+   ===================================================================== */
+const BOARD_W = 300, BOARD_H = 420, RAIL_W = 18;
+const BALL_D = 16, BALL_R = BALL_D / 2;
+const BAR_Y_MIN = 30, BAR_Y_MAX = 405, BALL_Y_OFFSET = 9.5;
+const BAR_X_L = 9, BAR_X_R = 291, BAR_SPAN = BAR_X_R - BAR_X_L;   // pins at rail-slot centres (2026-09-21)
+const CAP_X_IN = 22;        // end-cap inner face = ball stop (params.scad CAP_X_IN)
+const BALL_X_MIN = CAP_X_IN + BALL_R, BALL_X_MAX = BOARD_W - CAP_X_IN - BALL_R;   // 30 / 270
+const SEAM_X = 95, SEAM_Y = 210;
+const HOLE_R = 12, GOLD_R = 12;   // 番号穴 Φ24（2026-09-21 試験5 で 22→24）
+const HOLE_EDGE_MIN = 6;    // 穴のふちとレール内側の最低距離（params.scad と同じ）
+const SEAM_WEB_MIN  = 5;
+/* 【穴どうしの最低肉厚】エディタのスライダーで変えられる。
+   この値はそのまま「横に並んだ 2穴のあいだを玉の中心が通れる幅」になる。
+   玉は盤に1点で接するので、通り道 = 中心間距離 − (r1 + r2) = 肉厚。穴径によらない。 */
+let HOLE_WEB_MIN = 3;       // 穴どうしの最低肉厚（mm）
+let MERGE_MIN    = 2;       // 重ねる場合の最小重なり量（これより浅いと剣先のようなとがりが残る）
+let ALLOW_MERGE  = false;   // 穴どうしを重ねてよいか
+const RETURN_SPEED = 47;   // もどす：最上部から約8秒
+
+const COLOR = { gold:"#d8ae26", red:"#c62d2d", yellow:"#e8bf10", green:"#1b9e5a", blue:"#2766cc", miss:"#141414" };
+/* はしごの段番号。点数ではなく【何番目の穴か】を表す。 */
+const NO    = { blue:1, green:2, yellow:3, red:4, gold:5, miss:0 };
+const PTS   = NO;
+
+/* 得点穴は、はずれ穴より小さい。難しさは「まわりの混みぐあい」で作る。 */
+const HOLE_D = { miss:29, blue:24, green:24, yellow:24, red:24, gold:24 };
+let CATCH = 1.00;
+
+/* 【危険半径】玉の中心がここより内側に入ると、盤は玉を支えなくなる。
+   球は盤に1点で接するので、その接点（＝中心の真下）が穴の内側に入った瞬間から
+   玉は沈みはじめる。だから基本は「穴の半径 r」そのもの。
+   CATCH=0 にすると「完全に抜け落ちる心だけ（r − 玉の半径）」になる。 */
+function catchOf(t) {
+  const d = HOLE_D[t] != null ? HOLE_D[t] : HOLE_D.miss;
+  const r = d / 2, geo = Math.max(0.5, r - BALL_R);
+  return geo + (r - geo) * CATCH;
+}
+const rimOf = t => (HOLE_D[t] != null ? HOLE_D[t] : HOLE_D.miss) / 2;
+const catchR = h => catchOf(h && h.t ? h.t : 'miss');
+
+/* ── ★ここだけを編集する★ ───────────────────────────── */
+const BOARD = {
+  seamX: SEAM_X,
+  scatter: {
+    // y<140 は助走ゾーン（穴なし）
+    pitch: 40, jitter: 8, stagger: 0.5,
+    yStart: 140, yEnd: 400, rowPitch: 35, grad: 0, seed: 12
+  },
+  // 置きたい得点穴の種類と数。位置は盤を解析して自動で決める
+  // hard: 0=入りやすい場所 1=入りにくい場所
+  // 【穴の集合体の真ん中が一番難しい】。
+  want: [
+    { t:'gold',   n:1, hard:0.95 },   // ⑤ もっとも囲まれた穴
+    { t:'red',    n:1, hard:0.75 },   // ④
+    { t:'yellow', n:1, hard:0.55 },   // ③
+    { t:'green',  n:1, hard:0.35 },   // ②
+    { t:'blue',   n:1, hard:0.15 },   // ① もっとも空いている穴
+  ],
+  band: { gold:[250,400], red:[220,370], yellow:[180,330], green:[160,280], blue:[140,240] },
+  crowdR: 70,          // 囲まれ具合を測る半径（70mm）
+  minTargetGap: 44
+};
+
+function hash2(i, j, salt) {
+  let h = Math.imul(i * 374761393 + j * 668265263 + salt * 2147483647, 1274126177);
+  h = h ^ (h >>> 13); h = Math.imul(h, 1103515245); h = h ^ (h >>> 16);
+  return (h >>> 0) / 4294967296;
+}
+
+let HOLE_LIST = [], MISS_LIST = [], TARGETS = [], BOARD_WARN = [], ROUTE_INFO = null;
+
+/* 1) 不規則な散らばりを作る */
+function genScatter() {
+  // 【候補点の間隔も肉厚に追従させる】
+  // これをしないと、肉厚を下げても pitch が候補点を離してしまい、
+  // 自動生成の穴数が頭打ちになる（スライダーが効かないように見える）。
+  const sp = Object.assign({}, BOARD.scatter), out = [];
+  sp.pitch    = Math.max(24, HOLE_D.miss + HOLE_WEB_MIN + 5);
+  sp.rowPitch = sp.pitch * 0.875;
+  const R = HOLE_D.miss / 2;
+  const XLO = RAIL_W + HOLE_EDGE_MIN + R, XHI = BOARD_W - RAIL_W - HOLE_EDGE_MIN - R;
+  const SW = R + SEAM_WEB_MIN;
+  let row = 0;
+  let y = sp.yStart;
+  while (y <= sp.yEnd) {
+    const fr = (y - sp.yStart) / Math.max(1, sp.yEnd - sp.yStart);   // 0=下 1=上
+    const g = sp.grad || 0;
+    const pitch = sp.pitch * (1 - g * fr);
+    const off = (row % 2) * pitch * sp.stagger;
+    for (let x = XLO + off; x <= XHI + 1; x += pitch) {
+      const jx = (hash2(row, Math.round(x), sp.seed) - 0.5) * 2 * sp.jitter;
+      const jy = (hash2(row, Math.round(x), sp.seed + 7) - 0.5) * 2 * sp.jitter * 0.8;
+      const px = x + jx, py = y + jy;
+      if (px < XLO || px > XHI) continue;
+      if (py < BAR_Y_MIN + BALL_Y_OFFSET + 10 || py > BAR_Y_MAX + BALL_Y_OFFSET - 8) continue;
+      if (Math.abs(px - BOARD.seamX) < SW) continue;
+      if (Math.abs(py - SEAM_Y) < SW) continue;
+      let clash = false;
+      for (const o of out)
+        if (Math.hypot(px - o.x, py - o.y) < HOLE_D.miss + HOLE_WEB_MIN) { clash = true; break; }
+      if (clash) continue;
+      out.push({ x:+px.toFixed(1), y:+py.toFixed(1), t:'miss' });
+    }
+    y += sp.rowPitch * (1 - (sp.grad || 0) * ((y - sp.yStart) / Math.max(1, sp.yEnd - sp.yStart)));
+    row++;
+  }
+  return out;
+}
+
+/* 2) 盤を解析する — 「そこまで行くのにどれだけ狭い所を通るか」
+      ボトルネック＝経路上でもっとも余裕の無い地点の余裕(mm)。
+      小さいほど難しい。最大ボトルネック経路を Dijkstra で求める。 */
+const GRID = 2;
+function analyse(miss) {
+  const x0 = BALL_X_MIN, y0 = BAR_Y_MIN + BALL_Y_OFFSET;
+  const nx = Math.floor((BALL_X_MAX - x0) / GRID) + 1;
+  const ny = Math.floor((BAR_Y_MAX + BALL_Y_OFFSET - y0) / GRID) + 1;
+  const cl = new Float32Array(nx * ny);          // 余裕（負＝穴の中）
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const px = x0 + i * GRID, py = y0 + j * GRID;
+    let m = 1e9;
+    for (const h of miss) {
+      const d = Math.hypot(px - h.x, py - h.y) - catchOf(h.t);
+      if (d < m) m = d;
+    }
+    cl[j * nx + i] = m;
+  }
+  // 最大ボトルネック経路（スタートから）
+  const bott = new Float32Array(nx * ny).fill(-1e9);
+  const si = 0, sj = 0, s0 = sj * nx + si;
+  if (cl[s0] <= 0) return { nx, ny, x0, y0, cl, bott, ok:false };
+  bott[s0] = cl[s0];
+  // バケット付き優先度（余裕を 0.5mm 刃みで降順に処理）
+  const BW = 0.5, maxB = 40;
+  const buckets = []; for (let b = 0; b <= Math.ceil(maxB / BW); b++) buckets.push([]);
+  const put = (idx, v) => { const b = Math.min(buckets.length-1, Math.max(0, Math.round(v / BW)));
+                            buckets[b].push(idx); };
+  put(s0, bott[s0]);
+  for (let b = buckets.length - 1; b >= 0; b--) {
+    while (buckets[b].length) {
+      const idx = buckets[b].pop();
+      const cur = bott[idx];
+      if (Math.round(cur / BW) !== Math.min(buckets.length-1, b) && cur > 0) { /* stale ok */ }
+      const i = idx % nx, j = (idx - i) / nx;
+      const nb = [[i-1,j],[i+1,j],[i,j-1],[i,j+1]];
+      for (const [ni, nj] of nb) {
+        if (ni < 0 || nj < 0 || ni >= nx || nj >= ny) continue;
+        const k = nj * nx + ni;
+        if (cl[k] <= 0) continue;
+        const v = Math.min(cur, cl[k]);
+        if (v > bott[k] + 1e-6) { bott[k] = v; put(k, v); }
+      }
+    }
+  }
+  return { nx, ny, x0, y0, cl, bott, ok:true };
+}
+
+/* 高さ y で玉の中心がいられる x の区間 */
+const SPAN_Y0 = 20, SPAN_Y1 = 425;
+let SPANS = [];
+function spanAt_raw(y) {
+  const blocked = [];
+  for (const h of HOLE_LIST) {
+    const cr = catchOf(h.t), dy = Math.abs(h.y - y);
+    if (dy >= cr) continue;
+    const hw = Math.sqrt(cr*cr - dy*dy);
+    blocked.push([h.x - hw, h.x + hw]);
+  }
+  blocked.sort((a,b) => a[0] - b[0]);
+  const out = []; let pos = BALL_X_MIN;
+  for (const b of blocked) { if (b[0] > pos) out.push({ a:pos, b:b[0] }); pos = Math.max(pos, b[1]); }
+  if (BALL_X_MAX > pos) out.push({ a:pos, b:BALL_X_MAX });
+  return out.filter(s => s.b - s.a > 0.5)
+            .map(s => ({ a:s.a, b:s.b, c:(s.a+s.b)/2, w:s.b-s.a }));
+}
+function spanAt(y) {
+  const i = Math.round(y) - SPAN_Y0;
+  return SPANS[i < 0 ? 0 : i >= SPANS.length ? SPANS.length-1 : i] || [];
+}
+function onBoardFast(x, y) {
+  const sp = spanAt(y);
+  for (let i = 0; i < sp.length; i++) if (x >= sp[i].a && x <= sp[i].b) return true;
+  return false;
+}
+function pocketAt(x, y) {
+  let best = null, bd = 1e9;
+  for (const h of HOLE_LIST) {
+    const d = Math.hypot(x - h.x, y - h.y);
+    if (d < catchOf(h.t) && d < bd) { bd = d; best = h; }
+  }
+  return best;
+}
+
+const ROWS = [], HOLES = [];
+
+/* ★設計の順序★
+   1. 穴を不規則に散らす（ルートは設計しない）
+   2. できた盤を解析し、各穴の【入口の狭さ】を測る
+      （ボトルネック＝スタートからそこまでの経路で、一番余裕の無い地点の余裕）
+   3. 既存の穴のうち 9 個に色を塗って得点穴にする
+      「後から差し込む」と置く場所が見つからず破綻する。 */
+/* その穴がどれだけ他の穴に囲まれているか。
+   難しさの目安に使う。 */
+function crowdOf(h, all, R) {
+  R = R || 70;
+  let n = 0, w = 0;
+  for (const o of all) {
+    if (o === h) continue;
+    const d = Math.hypot(h.x - o.x, h.y - o.y);
+    if (d < R) { n++; w += (R - d) / R; }          // 近いほど重い
+  }
+  return { n: n, w: w };
+}
+
+/* ★設計の順序★
+   1. 穴を不規則に散らす（ルートは設計しない）
+   2. 各穴について【囲まれ具合】と【到達しにくさ】を測る
+   3. 既存の穴のうち 9 個に色を塗って得点穴にする
+      後から差し込もうとすると置く場所が見つからず破綻する。 */
+function rebuildBoard() {
+  BOARD_WARN = [];
+  if (BOARD.fixed) { rebuildFromFixed(); return; }
+  const all = genScatter();
+  MISS_LIST = all; HOLE_LIST = all;
+  const f = analyse(all);
+  if (!f.ok) BOARD_WARN.push('\u30b9\u30bf\u30fc\u30c8\u4f4d\u7f6e\u304c\u7a74\u306e\u4e2d');
+
+  const OFF = catchOf('miss') + 10;                 // 吸い込み圏の外で拾う
+  const cand = all.map(function (h) {
+    const i = Math.round((h.x - f.x0) / GRID), j = Math.round((h.y - OFF - f.y0) / GRID);
+    const b = (i >= 0 && j >= 0 && i < f.nx && j < f.ny) ? f.bott[j * f.nx + i] : -1;
+    const c = crowdOf(h, all, BOARD.crowdR);
+    return { h: h, b: b, y: h.y, crowdN: c.n, crowdW: c.w };
+  }).filter(function (c) { return c.b > 0.5; });
+
+  let bmax = 0, cmax = 0;
+  for (const c of cand) { if (c.b > bmax) bmax = c.b; if (c.crowdW > cmax) cmax = c.crowdW; }
+  cand.forEach(function (c) {
+    const crowd = cmax ? c.crowdW / cmax : 0;       // 囲まれ具合（主）
+    const reach = 1 - Math.min(1, c.b / bmax);      // 到達しにくさ（従）
+    c.hard = 0.75 * crowd + 0.25 * reach;
+  });
+
+  const picked = [];
+  for (const w of BOARD.want) {
+    const band = (BOARD.band || {})[w.t] || [0, 999];
+    for (let n = 0; n < w.n; n++) {
+      let best = null, bs = -1e9;
+      for (const c of cand) {
+        if (picked.indexOf(c) >= 0) continue;
+        if (c.y < band[0] || c.y > band[1]) continue;
+        let ok = true;
+        for (const pk of picked)
+          if (Math.hypot(c.h.x - pk.h.x, c.h.y - pk.h.y) < BOARD.minTargetGap) { ok = false; break; }
+        if (!ok) continue;
+        const sc = -Math.abs(c.hard - w.hard);
+        if (sc > bs) { bs = sc; best = c; }
+      }
+      if (best) { best.t = w.t; picked.push(best); }
+      else BOARD_WARN.push('\u5f97\u70b9\u7a74 ' + w.t + ' \u3092\u5857\u308c\u306a\u3044');
+    }
+  }
+  picked.forEach(function (c) { c.h.t = c.t; });
+  TARGETS = picked.map(function (c) {
+    return { x:c.h.x, y:c.h.y, t:c.t, crowd:c.crowdN, hard:+c.hard.toFixed(2) }; });
+  MISS_LIST = all.filter(function (h) { return h.t === 'miss'; });
+  HOLE_LIST = all;
+
+  SPANS = [];
+  for (let y = SPAN_Y0; y <= SPAN_Y1; y++) SPANS.push(spanAt_raw(y));
+  HOLES.length = 0; HOLE_LIST.forEach(function (h) { HOLES.push(h); });
+  ROUTE_INFO = { field: f, bmax: bmax };
+
+  let blocked = 0;
+  for (let y = 60; y <= 400; y += 5) if (spanAt(y).length === 0) blocked++;
+  if (blocked) BOARD_WARN.push('\u5b8c\u5168\u306b\u585e\u304c\u3063\u305f\u9ad8\u3055\u304c ' + blocked + ' \u7b87\u6240');
+}
+/* 読み込んだ盤をそのまま使う（番号はエディタで決めたものを尊重） */
+function rebuildFromFixed() {
+  const all = BOARD.fixed.map(function (h) { return { x:h.x, y:h.y, t:h.t }; });
+  MISS_LIST = all.filter(function (h) { return h.t === 'miss'; });
+  HOLE_LIST = all;
+  TARGETS = all.filter(function (h) { return h.t !== 'miss'; })
+               .map(function (h) { return { x:h.x, y:h.y, t:h.t, no:NO[h.t], crowd:
+                 all.filter(function (o) { return o !== h && Math.hypot(h.x-o.x, h.y-o.y) < 70; }).length,
+                 hard:0 }; })
+               .sort(function (a, b) { return a.no - b.no; });
+  SPANS = [];
+  for (let y = SPAN_Y0; y <= SPAN_Y1; y++) SPANS.push(spanAt_raw(y));
+  HOLES.length = 0; HOLE_LIST.forEach(function (h) { HOLES.push(h); });
+  ROUTE_INFO = { field:{ ok:false }, bmax:0 };
+  if (!onBoardFast(BALL_X_MIN, BAR_Y_MIN + BALL_Y_OFFSET))
+    BOARD_WARN.push('\u30b9\u30bf\u30fc\u30c8\u4f4d\u7f6e\u304c\u7a74\u306e\u4e2d\u306b\u3042\u308a\u307e\u3059');
+}
+
+const HONMONO = [{"x":69,"y":138,"t":"miss"},{"x":135,"y":93,"t":"miss"},{"x":131,"y":177,"t":"miss"},{"x":177,"y":187,"t":"miss"},{"x":160,"y":138,"t":"miss"},{"x":225,"y":174,"t":"miss"},{"x":40,"y":236,"t":"miss"},{"x":126,"y":238,"t":"miss"},{"x":199,"y":236,"t":"miss"},{"x":219,"y":267,"t":"miss"},{"x":205,"y":298,"t":"miss"},{"x":250,"y":299,"t":"miss"},{"x":146,"y":335,"t":"miss"},{"x":182,"y":340,"t":"gold"},{"x":217,"y":329,"t":"miss"},{"x":122,"y":361,"t":"miss"},{"x":209,"y":361,"t":"miss"},{"x":74,"y":394,"t":"miss"},{"x":123,"y":397,"t":"miss"},{"x":154,"y":368,"t":"miss"},{"x":75,"y":276,"t":"miss"},{"x":253,"y":398,"t":"miss"},{"x":217,"y":84,"t":"miss"},{"x":251,"y":122,"t":"miss"},{"x":178,"y":107,"t":"miss"},{"x":46,"y":72,"t":"miss"},{"x":161,"y":235,"t":"miss"},{"x":130,"y":304,"t":"miss"},{"x":172,"y":275,"t":"miss"},{"x":173,"y":307,"t":"yellow"},{"x":246,"y":368,"t":"red"},{"x":206,"y":145,"t":"blue"},{"x":43,"y":312,"t":"green"},{"x":66,"y":350,"t":"miss"},{"x":45,"y":377,"t":"miss"}];   // 実物の盤の穴（35個）
+BOARD.fixed = HONMONO.map(h => ({x:h.x, y:h.y, t:h.t}));
+rebuildBoard();
+
+/* =====================================================================
+   2. 物理
+   ===================================================================== */
+const G = 9810;             // mm/s^2
+const ROLL = 5 / 7;         // 中実球の転がり係数
+let PAR = { tiltDeg:70, opSpeed:30, tiltMax:70, fric:60, limit:60 };
+
+const gravA = () => ROLL * G * Math.sin(PAR.tiltDeg * Math.PI / 180);
+
+/* 【板の傾きで「落ちやすさ」が変わる】
+   盤を θ（水平から）傾けると、重力は 2つに分かれる。
+     ・盤に沿う成分  g·sinθ … 玉を棒に押しつけ、棒を傾けると横へ走らせる
+     ・盤に垂直な成分 g·cosθ … 玉を盤に押しつけ、穴の中へ引きずり込む
+   立てるほど（θが大きいほど）cosθ が小さくなるので、
+   ① 穴に沈むのが遅くなり、② ふちの引き込みも弱くなる。
+   さらに sinθ が大きくなって玉自体も速く走るので、
+   【盤を立てるほど玉は穴を飛び越しやすい】。              */
+const aFall = () =>        G * Math.cos(PAR.tiltDeg * Math.PI / 180);  // 穴へ沈む（自由落下）
+const aSuck = () => ROLL * G * Math.cos(PAR.tiltDeg * Math.PI / 180);  // ふちに乗って横へ引かれる
+
+/* 玉の中心がどの穴のふちをどれだけ越えているか（u＝めり込み量） */
+function nearRim(x, y) {
+  let best = null, bu = 0;
+  for (const h of HOLE_LIST) {
+    const dx = h.x - x, dy = h.y - y;
+    const e = Math.hypot(dx, dy), u = rimOf(h.t) - e;
+    if (u > bu) { bu = u; best = { h:h, e:e, u:u }; }
+  }
+  return best;
+}
+/* めり込み u のときに沈める深さ（球がふちに乗って止まる位置） */
+const sinkCap = u => (u >= BALL_R ? BALL_R : BALL_R - Math.sqrt(BALL_R*BALL_R - u*u));
+
+function newState() {
+  return { yL: BAR_Y_MIN, yR: BAR_Y_MIN, x: BALL_X_MIN, v: 0, t: 0,
+           sink: 0, sinkV: 0, done: null, returning: false };
+}
+const barYat = (s, x) => s.yL + (x - BAR_X_L) / BAR_SPAN * (s.yR - s.yL);
+const ballY  = s => barYat(s, s.x) + BALL_Y_OFFSET;
+
+function moveSide(s, cmdL, cmdR, dt, speed) {
+  const step = speed * dt;
+  let nL = s.yL + cmdL * step, nR = s.yR + cmdR * step;
+  nL = Math.min(BAR_Y_MAX, Math.max(BAR_Y_MIN, nL));
+  nR = Math.min(BAR_Y_MAX, Math.max(BAR_Y_MIN, nR));
+  // 傾き制限：超える方向へは動かさない（ファームウェアと同じ挙動）
+  if (Math.abs(nR - nL) > PAR.tiltMax) {
+    if (Math.abs(nR - s.yL) <= PAR.tiltMax) nL = s.yL;
+    else if (Math.abs(s.yR - nL) <= PAR.tiltMax) nR = s.yR;
+    else { nL = s.yL; nR = s.yR; }
+  }
+  s.yL = nL; s.yR = nR;
+}
+
+function step(s, cmdL, cmdR, dt) {
+  if (s.done) return;
+  moveSide(s, cmdL, cmdR, dt, s.returning ? RETURN_SPEED : PAR.opSpeed);
+
+  const dh = s.yR - s.yL;
+  const L = Math.hypot(BAR_SPAN, dh);
+  const sinT = dh / L;
+  let a = -gravA() * sinT;                       // 右が高い→玉は左へ
+
+  // 【ふちの引き込み】穴のふちに乗ると、穴の中心へ引き寄せられる。
+  // 強さ = g·cosθ × tan(ふちの傾き)。深くはまるほど急激に強くなる。
+  const by0 = ballY(s), rim0 = nearRim(s.x, by0);
+  if (rim0 && rim0.e > 1e-6 && rim0.u < BALL_R) {          // ふちに触れているときだけ
+    const u = rim0.u;
+    a += CATCH * aSuck() * (u / Math.sqrt(BALL_R*BALL_R - u*u)) * ((rim0.h.x - s.x) / rim0.e);
+  }
+
+  const fr = PAR.fric;
+  if (Math.abs(s.v) < 1e-3) { if (Math.abs(a) < fr) a = 0; else a -= Math.sign(a) * fr; }
+  else a -= Math.sign(s.v) * fr;
+  a -= 0.6 * s.v;                                 // 板とのこすれ（粘性）
+
+  s.v += a * dt;
+  s.x += s.v * dt * (BAR_SPAN / L);
+  if (s.x < BALL_X_MIN) { s.x = BALL_X_MIN; s.v = Math.max(0, -0.15 * s.v); }
+  if (s.x > BALL_X_MAX) { s.x = BALL_X_MAX; s.v = Math.min(0, -0.15 * s.v); }
+
+  s.t += dt;
+
+  // 【穴に沈む】盤が支えていない間だけ g·cosθ で沈んでいく。
+  //   沈み切る（深さ＝玉の半径）前に穴を横切ってしまえば、玉は飛び越す。
+  const by = ballY(s);
+  const rim = nearRim(s.x, by);
+  if (!rim) { s.sink = 0; s.sinkV = 0; }
+  else {
+    const cap = sinkCap(rim.u);
+    if (s.sink > cap) {
+      // 【ふちを登らされる】沈んだまま横へ逆らうと、ふちの坂を登ることになる。
+      //   登った分だけ横の勢いを失う（これが「穴につかまる」手ごたえ）。
+      //   登れる高さは v²·ROLL / (2·g·cosθ) だから、盤を立てるほど抜けやすい。
+      //   ★ cap が実際に浅くなったときだけ課す。ただふちに乗っているだけのときに
+      //   毎ステップ課すと、止まっている玉が動けなくなる（かつ dt 依存になる）。
+      const dz = s.sink - cap;
+      s.sink = cap; s.sinkV = 0;
+      const v2 = s.v * s.v - 2 * aFall() * dz / ROLL;
+      s.v = v2 > 0 ? Math.sign(s.v) * Math.sqrt(v2) : 0;
+    } else {
+      s.sinkV += aFall() * dt;
+      s.sink  += s.sinkV * dt;
+      if (s.sink >= cap) { s.sink = cap; s.sinkV = 0; }   // ふちに着地
+    }
+    if (s.sink >= BALL_R - 1e-6) {                      // 抜け落ちた
+      const h = rim.h;
+      s.done = { kind:"hole", hole:{ x:h.x, y:h.y, t:h.t, pts:PTS[h.t],
+                                     row: h.term ? "終点" : "ポケット" } };
+      return;
+    }
+  }
+  if (s.t > PAR.limit) s.done = { kind:"timeout" };
+  else if (s.yL >= BAR_Y_MAX - 0.01 && s.yR >= BAR_Y_MAX - 0.01 && by > BAR_Y_MAX + BALL_Y_OFFSET - 3) {
+    s.topT = (s.topT || 0) + dt;
+    if (s.topT > 2.5) s.done = { kind:"escape" };
+  }
+}
+
+/* =====================================================================
+   穴エディタの JSON を読む
+   =====================================================================
+   エディタは t を 'miss','n1'〜'n5' で持っているので、
+   シミュレーターの色名に置き換える。                                   */
+const FROM_EDITOR = { n1:'blue', n2:'green', n3:'yellow', n4:'red', n5:'gold', miss:'miss' };
+
+function loadBoardJSON(txt) {
+  let arr;
+  try { arr = JSON.parse(txt); } catch (e) { return { ok:false, why:'JSON として読めません' }; }
+  if (!Array.isArray(arr) || !arr.length) return { ok:false, why:'穴の配列ではありません' };
+  const out = [];
+  for (const h of arr) {
+    if (typeof h.x !== 'number' || typeof h.y !== 'number') return { ok:false, why:'x,y が数値ではない穴があります' };
+    const t = FROM_EDITOR[h.t] || (h.t in HOLE_D ? h.t : 'miss');
+    out.push({ x:h.x, y:h.y, t:t });
+  }
+  const nums = out.filter(h => h.t !== 'miss');
+  if (!nums.length) return { ok:false, why:'番号穴がありません' };
+  BOARD.fixed = out;
+  rebuildBoard();
+  return { ok:true, n:out.length, tgt:TARGETS.length };
+}
+
+/* =====================================================================
+   はしごルール（①〜⑤）
+   =====================================================================
+   番号は【囲まれ具合】の易しい順に①〜⑤。
+   狙った番号に入れば次へ、外せば同じ番号にやり直し。
+   5球終わった時点の到達レベル（0〜5）が成績。                   */
+const LIVES = 3;              // 【はずれに入った回数】の上限
+const MARU = ["\u2460","\u2461","\u2462","\u2463","\u2464"];
+
+const $ = id => document.getElementById(id);
+/* =====================================================================
+   6. プレイ画面
+   ===================================================================== */
+const cv = $("cv"), cx = cv.getContext("2d");
+const SC = cv.width / (BOARD_W + 20);
+const PX = x => (x + 10) * SC, PY = y => (BOARD_H + 10 - y) * SC;
+
+let play = null;
+function ladderNow() {
+  return TARGETS.slice().sort(function (a, b) { return (a.no||NO[a.t]) - (b.no||NO[b.t]); });
+}
+function resetPlay() {
+  play = { s:newState(), ball:1, level:0, lives:LIVES, log:[], keys:{a:0,z:0,k:0,m:0},
+           over:false, ladder: ladderNow() };
+  $("log").innerHTML = "";
+  updHUD();
+}
+function nextBall(msg) {
+  play.log.unshift(msg);
+  $("log").innerHTML = play.log.slice(0, 8).map((m, i) =>
+    (i ? "" : "<b>") + m + (i ? "" : "</b>")).join("<br>");
+  if (play.level >= play.ladder.length) {
+    play.over = true;
+    play.log.unshift("— 完遂！　到達レベル " + play.level + " —");
+  } else if (play.lives <= 0) {
+    play.over = true;
+    play.log.unshift("— 球切れ　到達レベル " + play.level + " —");
+  }
+  else { play.ball++; play.s = newState(); }
+  updHUD();
+}
+function updHUD() {
+  const s = play.s;
+  $("hBall").innerHTML = '●'.repeat(Math.max(0, play.lives))
+    + '<span style="opacity:.25">' + '●'.repeat(LIVES - Math.max(0, play.lives)) + '</span>';
+  $("hScore").innerHTML = play.level + ' <small>/ ' + play.ladder.length + '</small>';
+  const tg = play.ladder[play.level];
+  $("hTarget").innerHTML = play.over ? '—'
+    : (tg ? '<span style="color:' + COLOR[tg.t] + '">' + MARU[(tg.no||NO[tg.t])-1] + '</span>' : '—');
+  $("hTime").innerHTML = s.t.toFixed(1) + ' <small>秒</small>';
+  $("hL").innerHTML = s.yL.toFixed(0) + ' <small>mm</small>';
+  $("hR").innerHTML = s.yR.toFixed(0) + ' <small>mm</small>';
+  $("hTilt").innerHTML = (s.yR - s.yL).toFixed(0) + ' <small>mm</small>';
+}
+
+function draw() {
+  const s = play.s;
+  cx.clearRect(0, 0, cv.width, cv.height);
+  cx.fillStyle = "#efece4";
+  cx.fillRect(PX(0), PY(BOARD_H), BOARD_W * SC, BOARD_H * SC);
+  cx.fillStyle = "#cdc9c0";
+  cx.fillRect(PX(0), PY(BOARD_H), RAIL_W * SC, BOARD_H * SC);
+  cx.fillRect(PX(BOARD_W - RAIL_W), PY(BOARD_H), RAIL_W * SC, BOARD_H * SC);
+  cx.fillStyle = "#e6e2d6";
+  cx.fillRect(PX(SEAM_X - 16), PY(BOARD_H), 32 * SC, BOARD_H * SC);
+  cx.strokeStyle = "#b8b2a6"; cx.lineWidth = 1; cx.setLineDash([5, 4]);
+  cx.beginPath(); cx.moveTo(PX(SEAM_X), PY(BOARD_H)); cx.lineTo(PX(SEAM_X), PY(0));
+  cx.moveTo(PX(0), PY(SEAM_Y)); cx.lineTo(PX(BOARD_W), PY(SEAM_Y)); cx.stroke();
+  cx.setLineDash([]);
+
+  if ($("chkGhost") && $("chkGhost").checked && ROUTE_INFO && ROUTE_INFO.field.ok) {
+    const f = ROUTE_INFO.field, bm = ROUTE_INFO.bmax || 1;
+    for (let j = 0; j < f.ny; j++) for (let i = 0; i < f.nx; i++) {
+      const b = f.bott[j*f.nx+i]; if (b <= 0) continue;
+      const t = Math.min(1, b / bm);
+      cx.fillStyle = "rgba(" + Math.round(220-160*t) + "," + Math.round(60+140*t) + ",90,.30)";
+      cx.fillRect(PX(f.x0 + i*GRID) - 1, PY(f.y0 + j*GRID) - 1, GRID*SC+1, GRID*SC+1);
+    }
+  }
+
+  for (const h of HOLE_LIST) {
+    const d = HOLE_D[h.t] || HOLE_D.miss;
+    if (h.t !== "miss") {
+      cx.fillStyle = COLOR[h.t];
+      cx.beginPath(); cx.arc(PX(h.x), PY(h.y), (d/2 + 5) * SC, 0, 7); cx.fill();
+    }
+    cx.fillStyle = "#141414";
+    cx.beginPath(); cx.arc(PX(h.x), PY(h.y), (d/2) * SC, 0, 7); cx.fill();
+    if (h.t !== "miss") {
+      cx.fillStyle = "#fff"; cx.font = "bold " + (7.5*SC) + "px sans-serif";
+      cx.textAlign = "center"; cx.textBaseline = "middle";
+      cx.fillText(String(PTS[h.t]), PX(h.x), PY(h.y));
+      cx.textAlign = "start"; cx.textBaseline = "alphabetic";
+    }
+  }
+
+  cx.strokeStyle = "#8a8f98"; cx.lineWidth = 4;
+  cx.beginPath(); cx.moveTo(PX(BAR_X_L), PY(s.yL)); cx.lineTo(PX(BAR_X_R), PY(s.yR)); cx.stroke();
+  cx.fillStyle = "#6f7480";
+  [[BAR_X_L, s.yL], [BAR_X_R, s.yR]].forEach(p => {
+    cx.fillRect(PX(p[0]) - 5, PY(p[1]) - 7, 10, 14); });
+
+  // いま狙っている穴を光らせる
+  if (play && !play.over && play.ladder && play.ladder[play.level]) {
+    const tg = play.ladder[play.level];
+    cx.strokeStyle = COLOR[tg.t]; cx.lineWidth = 3; cx.setLineDash([4, 3]);
+    cx.beginPath(); cx.arc(PX(tg.x), PY(tg.y), (HOLE_D[tg.t]/2 + 10) * SC, 0, 7); cx.stroke();
+    cx.setLineDash([]);
+  }
+  if (!play.over) {
+    const by = ballY(s);
+    const dp = Math.max(0, Math.min(1, (s.sink || 0) / BALL_R));   // 沈み具合 0〜1
+    const rr = BALL_R * SC * (1 - 0.45 * dp);
+    const gr = cx.createRadialGradient(PX(s.x)-3, PY(by)-3, 1, PX(s.x), PY(by), rr);
+    gr.addColorStop(0, "#ffffff");
+    gr.addColorStop(.45, dp > 0.02 ? "#5aa8cc" : "#8fd0f0");
+    gr.addColorStop(1, "#2a7fb8");
+    cx.fillStyle = gr;
+    cx.beginPath(); cx.arc(PX(s.x), PY(by), rr, 0, 7); cx.fill();
+    cx.strokeStyle = "rgba(0,0,0,.25)"; cx.lineWidth = 1; cx.stroke();
+    if (dp > 0.02) {   // 「くわえられている」印
+      cx.strokeStyle = "rgba(200,40,40,." + Math.round(30 + 60*dp) + ")";
+      cx.lineWidth = 2;
+      cx.beginPath(); cx.arc(PX(s.x), PY(by), BALL_R*SC + 3, 0, 7); cx.stroke();
+    }
+  }
+}
+
+let last = 0, acc = 0;
+function loop(ts) {
+  requestAnimationFrame(loop);
+  if (!last) { last = ts; return; }
+  let dt = Math.min(0.05, (ts - last) / 1000); last = ts; acc += dt;
+  while (acc > 0.005) {
+    acc -= 0.005;
+    if (play.over) continue;
+    const s = play.s;
+    if (s.returning) {
+      const tgt = BAR_Y_MIN;
+      const cL = s.yL > tgt ? -1 : 0, cR = s.yR > tgt ? -1 : 0;
+      moveSide(s, cL, cR, 0.005, RETURN_SPEED);
+      if (s.yL <= tgt + .01 && s.yR <= tgt + .01) { s.returning = false; s.x = BALL_X_MIN; s.v = 0; s.t = 0; }
+      continue;
+    }
+    if (s.done) continue;
+    const k = play.keys;
+    step(s, (k.a ? 1 : 0) - (k.z ? 1 : 0), (k.k ? 1 : 0) - (k.m ? 1 : 0), 0.005);
+    if (s.done) {
+      const tg = play.ladder[play.level];
+      if (s.done.kind === "hole") {
+        const h = s.done.hole;
+        const hit = tg && Math.hypot(h.x - tg.x, h.y - tg.y) < 1;
+        const nm = h.t === 'miss' ? 'はずれ' : MARU[NO[h.t]-1];
+        if (hit) {
+          play.level++;
+          nextBall(nm + " 成功！　次は " +
+            (play.ladder[play.level] ? MARU[(play.ladder[play.level].no||NO[play.ladder[play.level].t])-1] : '—'));
+        } else if (h.t !== 'miss') {
+          nextBall(nm + " に入った（狙いは " +
+            (tg ? MARU[(tg.no||NO[tg.t])-1] : '—') + "）　球は減らない");
+        } else {
+          play.lives--;
+          nextBall("はずれ　のこり " + Math.max(0, play.lives) + " 球");
+        }
+      } else if (s.done.kind === "escape") {
+        play.lives--;
+        nextBall("てっぺん抜け　のこり " + Math.max(0, play.lives) + " 球");
+      } else {
+        play.lives--;
+        nextBall("時間切れ　のこり " + Math.max(0, play.lives) + " 球");
+      }
+    }
+  }
+  draw(); updHUD();
+}
+
+/* ---- 入力 ---- */
+const KEYMAP = { a:"a", z:"z", k:"k", m:"m" };
+function setKey(k, on) {
+  if (!(k in play.keys)) return;
+  play.keys[k] = on ? 1 : 0;
+  const el = $("k" + k.toUpperCase());
+  if (el) el.classList.toggle("on", !!on);
+}
+addEventListener("keydown", e => {
+  if ($("editView").style.display !== "none") return;
+  const k = e.key.toLowerCase();
+  if (k === "r") { play.s.returning = true; return; }
+  if (KEYMAP[k]) { setKey(k, true); e.preventDefault(); }
+});
+addEventListener("keyup", e => { const k = e.key.toLowerCase(); if (KEYMAP[k]) setKey(k, false); });
+document.querySelectorAll(".key").forEach(b => {
+  const k = b.dataset.key;
+  ["mousedown","touchstart"].forEach(ev => b.addEventListener(ev, e => { e.preventDefault(); setKey(k, true); }));
+  ["mouseup","mouseleave","touchend"].forEach(ev => b.addEventListener(ev, () => setKey(k, false)));
+});
+$("btnStart").addEventListener("click", resetPlay);
+
+$("btnReturn").addEventListener("click", () => { play.s.returning = true; });
+
+/* ---- スライダー ---- */
+const SL = [["pTilt","tiltDeg","°"],["pSpeed","opSpeed"," mm/s"],["pTiltMax","tiltMax"," mm"],
+            ["pFric","fric"," mm/s²"],["pLimit","limit"," 秒"]];
+function skipSpeed(t) {              // これより速い玉はその穴を飛び越す（mm/秒）
+  return 2 * rimOf(t) / Math.sqrt(2 * BALL_R / aFall());
+}
+function syncPar() {
+  SL.forEach(p => { $(p[0]).value = PAR[p[1]]; $(p[0] + "Out").textContent = PAR[p[1]] + (p[2] || ""); });
+  $("fricNote").textContent = (PAR.fric / gravA() * BAR_SPAN).toFixed(1);
+  const c = Math.cos(PAR.tiltDeg * Math.PI / 180);
+  $("catchNote").textContent = catchOf('blue').toFixed(1);
+  $("tNote1").textContent = PAR.tiltDeg + "°";
+  $("tNote2").textContent = c.toFixed(2);
+  $("tNote3").textContent = Math.sqrt(2 * BALL_R / aFall()).toFixed(3);
+  $("tNote4").textContent = skipSpeed('blue').toFixed(0);
+  $("tNote5").textContent = skipSpeed('miss').toFixed(0);
+}
+SL.forEach(p => $(p[0]).addEventListener("input", e => { PAR[p[1]] = +e.target.value; syncPar(); }));
+$("pCatch").addEventListener("input", e => {
+  CATCH = +e.target.value / 100;
+  $("pCatchOut").textContent = e.target.value + "%";
+  syncPar();
+  // ★ play.ladder は resetPlay 時点の TARGETS を持ち続けるので、
+  //    盤を作り直したら必ず resetPlay も呼ぶこと。
+  rebuildBoard();
+
+});
+$("pCatchOut").textContent = "100%";
+
+/* =====================================================================
+   盤をつくる（エディタ）
+   ===================================================================== */
+const HOLE_EDGE_MIN2 = HOLE_EDGE_MIN, BOARD_EDGE_MIN = 6;
+const KIND = [
+  { t:'miss',   label:'はずれ' },
+  { t:'blue',   label:'①' },
+  { t:'green',  label:'②' },
+  { t:'yellow', label:'③' },
+  { t:'red',    label:'④' },
+  { t:'gold',   label:'⑤' },
+];
+const kLabel = t => (KIND.find(k => k.t === t) || KIND[0]).label;
+const kRad   = t => (HOLE_D[t] || HOLE_D.miss) / 2;
+
+let edHoles = [], edTool = 'miss', edUndo = [], edDrag = null, edMoved = false, edDiff = null;
+const edSvg = $('edSvg');
+const edSnap = () => { edUndo.push(JSON.stringify(edHoles)); if (edUndo.length > 60) edUndo.shift(); };
+
+function edWhy(x, y, t, ignore) {
+  const r = kRad(t), w = [];
+  if (x - r < RAIL_W + HOLE_EDGE_MIN2) w.push('左レールに近すぎる');
+  if (x + r > BOARD_W - RAIL_W - HOLE_EDGE_MIN2) w.push('右レールに近すぎる');
+  if (y - r < BOARD_EDGE_MIN) w.push('盤の下端');
+  if (y + r > BOARD_H - BOARD_EDGE_MIN) w.push('盤の上端');
+  if (Math.abs(x - SEAM_X) < r + SEAM_WEB_MIN) w.push('縦の継ぎ目');
+  if (Math.abs(y - SEAM_Y) < r + SEAM_WEB_MIN) w.push('横の継ぎ目');
+  if (y < BAR_Y_MIN + BALL_Y_OFFSET || y > BAR_Y_MAX + BALL_Y_OFFSET) w.push('棒が届かない');
+  for (let i = 0; i < edHoles.length; i++) {
+    if (i === ignore) continue;
+    const gap = edGap({x:x, y:y, t:t}, edHoles[i]);
+    if (gap >= HOLE_WEB_MIN - 1e-9) continue;                 // 十分離れている
+    // 重ねてよいのは【はずれ穴どうしだけ】。
+    // 番号穴を重ねると 色リング（RING_ID=穴径）と
+    // 裏のカップ（CUP_MOUNT_D = 穴径+6）が付かなくなり、
+    // 遊ぶ人も「どこを狙うのか」が分からなくなる。
+    const bothMiss = (t === 'miss' && edHoles[i].t === 'miss');
+    if (ALLOW_MERGE && bothMiss && gap <= -MERGE_MIN + 1e-9) continue;
+    if (gap < 0)
+      w.push(!bothMiss ? '番号穴は重ねられない'
+           : ALLOW_MERGE ? '重なりが浅い（' + (-gap).toFixed(1) + 'mm）'
+                         : '穴が重なっている');
+    else
+      w.push('肉が薄い（' + gap.toFixed(1) + 'mm）');
+    break;
+  }
+  return w;
+}
+/* 2つの穴の「ふち〜ふち」。正なら肉厚、負なら重なり量。 */
+const edGap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) - kRad(a.t) - kRad(b.t);
+/* 盤全体で一番せまい肉厚（重なっているペアは数えない） */
+function edMinWeb() {
+  let m = Infinity, pair = null;
+  for (let i = 0; i < edHoles.length; i++)
+    for (let j = i + 1; j < edHoles.length; j++) {
+      const g = edGap(edHoles[i], edHoles[j]);
+      if (g >= 0 && g < m) { m = g; pair = [edHoles[i], edHoles[j]]; }
+    }
+  return { mm: m, pair: pair };
+}
+const edCrowd = h => edHoles.filter(o => o !== h && Math.hypot(h.x-o.x, h.y-o.y) < 70).length;
+
+function edSpan(y) {
+  const blk = [];
+  for (const h of edHoles) {
+    const cr = catchOf(h.t), dy = Math.abs(h.y - y);
+    if (dy >= cr) continue;
+    const w = Math.sqrt(cr*cr - dy*dy);
+    blk.push([h.x - w, h.x + w]);
+  }
+  blk.sort((a,b) => a[0]-b[0]);
+  const out = []; let pos = BALL_X_MIN;
+  for (const b of blk) { if (b[0] > pos) out.push([pos, b[0]]); pos = Math.max(pos, b[1]); }
+  if (BALL_X_MAX > pos) out.push([pos, BALL_X_MAX]);
+  return out.filter(v => v[1]-v[0] > 0.3);
+}
+
+/* 到達可能域（緑の塗り） */
+/* 【解析のあらさ】あらいグリッドだと、せまい通り道をまたいで見落とす。
+   一番せまい肉厚の半分以下にする。ドラッグ中だけは軽くする。 */
+function edG() {
+  if (edDrag) return 3;
+  const w = edMinWeb().mm;
+  return Math.max(0.8, Math.min(3, (isFinite(w) ? w : 8) / 2));
+}
+function edReach() {
+  const G = edG(), LO = BAR_Y_MIN + BALL_Y_OFFSET, HI = BAR_Y_MAX + BALL_Y_OFFSET;
+  const nx = Math.floor((BALL_X_MAX-BALL_X_MIN)/G)+1, ny = Math.floor((HI-LO)/G)+1;
+  const open = new Uint8Array(nx*ny), seen = new Uint8Array(nx*ny);
+  for (let j = 0; j < ny; j++) {
+    const sp = edSpan(LO + j*G);
+    for (let i = 0; i < nx; i++) { const x = BALL_X_MIN + i*G;
+      for (const v of sp) if (x >= v[0] && x <= v[1]) { open[j*nx+i] = 1; break; } }
+  }
+  if (!open[0]) return { seen, nx, ny, G, LO, ok:false };
+  seen[0] = 1; const q = [0];
+  while (q.length) { const k = q.pop(), i = k%nx, j = (k-i)/nx;
+    for (const [a,c] of [[i-1,j],[i+1,j],[i,j-1],[i,j+1]]) {
+      if (a<0||c<0||a>=nx||c>=ny) continue;
+      const m = c*nx+a; if (open[m] && !seen[m]) { seen[m] = 1; q.push(m); } } }
+  return { seen, nx, ny, G, LO, ok:true };
+}
+
+/* 到達の狭さ（maximin） */
+function edDifficulty() {
+  const G = edG(), LO = BAR_Y_MIN + BALL_Y_OFFSET, HI = BAR_Y_MAX + BALL_Y_OFFSET;
+  const nx = Math.floor((BALL_X_MAX-BALL_X_MIN)/G)+1, ny = Math.floor((HI-LO)/G)+1;
+  const out = new Map();
+  const N = nx*ny;
+  /* 全セルについて「一番近い穴」と「二番目に近い穴」を 1回だけ求めておく。
+     対象の穴を除外した余裕 = 一番近い穴が対象なら二番目、さもなくば一番。
+     （穴の数 × セル数 を 番号穴の数だけ繰り返さなくて済む） */
+  const m1 = new Float32Array(N).fill(1e9), m2 = new Float32Array(N).fill(1e9);
+  const who = new Int16Array(N).fill(-1);
+  for (let k = 0; k < edHoles.length; k++) {
+    const h = edHoles[k], cr = catchOf(h.t);
+    for (let j=0;j<ny;j++) {
+      const dy = LO + j*G - h.y, dy2 = dy*dy, base = j*nx;
+      for (let i=0;i<nx;i++) {
+        const dx = BALL_X_MIN + i*G - h.x;
+        const d = Math.sqrt(dx*dx + dy2) - cr, m = base + i;
+        if (d < m1[m]) { m2[m] = m1[m]; m1[m] = d; who[m] = k; }
+        else if (d < m2[m]) { m2[m] = d; }
+      }
+    }
+  }
+  const cl = new Float32Array(N);
+  for (const tg of edHoles.filter(h => h.t !== 'miss')) {
+    const ti = edHoles.indexOf(tg);
+    for (let m = 0; m < N; m++) cl[m] = (who[m] === ti) ? m2[m] : m1[m];
+    if (cl[0] <= 0) { out.set(tg, null); continue; }
+    const b = new Float32Array(N).fill(-1e9); b[0] = cl[0];
+    const BW = 0.5, NB = 200, bk = []; for (let k=0;k<=NB;k++) bk.push([]);
+    const put = (k,v) => bk[Math.min(NB, Math.max(0, Math.round(v/BW)))].push(k);
+    put(0, b[0]);
+    for (let t=NB;t>=0;t--) while (bk[t].length) {
+      const k = bk[t].pop(), cur = b[k], i = k%nx, j = (k-i)/nx;
+      for (const [a,c] of [[i-1,j],[i+1,j],[i,j-1],[i,j+1]]) {
+        if (a<0||c<0||a>=nx||c>=ny) continue;
+        const m = c*nx+a; if (cl[m] <= 0) continue;
+        const nv = Math.min(cur, cl[m]);
+        if (nv > b[m]+1e-6) { b[m] = nv; put(m, nv); } } }
+    const i = Math.round((tg.x-BALL_X_MIN)/G), j = Math.round((tg.y-LO)/G);
+    const val = (i>=0&&j>=0&&i<nx&&j<ny) ? b[j*nx+i] : -1e9;
+    out.set(tg, val > -1e8 ? val : null);
+  }
+  return out;
+}
+
+let edGhost = null;
+const SVGNS = 'http://www.w3.org/2000/svg';
+function edRender() {
+  const rc = edReach();
+  const vio = edHoles.map((h,i) => edWhy(h.x, h.y, h.t, i));
+  let g = '';
+  g += '<rect x="0" y="0" width="300" height="420" fill="#efece4"/>';
+  g += '<rect x="0" y="0" width="'+RAIL_W+'" height="420" fill="#cdc9c0"/>';
+  g += '<rect x="'+(BOARD_W-RAIL_W)+'" y="0" width="'+RAIL_W+'" height="420" fill="#cdc9c0"/>';
+  g += '<rect x="'+(SEAM_X-16)+'" y="0" width="32" height="420" fill="#00000008"/>';
+  g += '<rect x="0" y="'+(BOARD_H-SEAM_Y-16)+'" width="300" height="32" fill="#00000008"/>';
+  g += '<line x1="'+SEAM_X+'" y1="0" x2="'+SEAM_X+'" y2="420" stroke="#9a948a" stroke-dasharray="6 4" stroke-width="0.8"/>';
+  g += '<line x1="0" y1="'+(BOARD_H-SEAM_Y)+'" x2="300" y2="'+(BOARD_H-SEAM_Y)+'" stroke="#9a948a" stroke-dasharray="6 4" stroke-width="0.8"/>';
+  if (rc.ok) { g += '<g opacity="0.30">';
+    for (let j=0;j<rc.ny;j++) for (let i=0;i<rc.nx;i++) if (rc.seen[j*rc.nx+i])
+      g += '<rect x="'+(BALL_X_MIN+i*rc.G-rc.G/2)+'" y="'+(BOARD_H-(rc.LO+j*rc.G)-rc.G/2)+
+           '" width="'+rc.G+'" height="'+rc.G+'" fill="#7fc79a"/>';
+    g += '</g>'; }
+  edHoles.forEach((h,i) => {
+    const r = kRad(h.t), cy = BOARD_H - h.y, bad = vio[i].length > 0;
+    if (h.t !== 'miss') g += '<circle cx="'+h.x+'" cy="'+cy+'" r="'+(r+4)+'" fill="'+COLOR[h.t]+'"/>';
+    g += '<circle data-i="'+i+'" cx="'+h.x+'" cy="'+cy+'" r="'+r+'" fill="#141414"/>';
+    if (h.t !== 'miss') g += '<text x="'+h.x+'" y="'+(cy+3)+'" font-size="9" font-weight="700" '+
+      'fill="#fff" text-anchor="middle" pointer-events="none">'+kLabel(h.t)+'</text>';
+    if (bad) { g += '<circle cx="'+h.x+'" cy="'+cy+'" r="'+(r+2.5)+'" fill="none" stroke="var(--err)" stroke-width="2.5" pointer-events="none"/>';
+               g += '<circle cx="'+h.x+'" cy="'+cy+'" r="'+(r+7)+'" fill="var(--err)" opacity="0.12" pointer-events="none"/>'; }
+  });
+  // 【壁の可視化】近い穴どうしのあいだに残っている肉を描く。
+  //   この長さがそのまま「玉の中心が通れる幅」。
+  for (let i = 0; i < edHoles.length; i++)
+    for (let j = i + 1; j < edHoles.length; j++) {
+      const A = edHoles[i], B = edHoles[j], gp = edGap(A, B);
+      if (gp > 12) continue;
+      const dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy) || 1;
+      const ux = dx / L, uy = dy / L;
+      const p1x = A.x + ux * kRad(A.t), p1y = A.y + uy * kRad(A.t);
+      const p2x = B.x - ux * kRad(B.t), p2y = B.y - uy * kRad(B.t);
+      const mx = (p1x + p2x) / 2, my = BOARD_H - (p1y + p2y) / 2;
+      if (gp < 0) {                                  // 重なっている＝完全な壁
+        g += '<circle cx="' + mx + '" cy="' + my + '" r="2.6" fill="#8a4a16"/>';
+        continue;
+      }
+      const col = gp < HOLE_WEB_MIN - 0.05 ? 'var(--err)' : gp < 5 ? '#c86a10' : '#7d766a';
+      g += '<line x1="' + p1x + '" y1="' + (BOARD_H - p1y) + '" x2="' + p2x + '" y2="' +
+           (BOARD_H - p2y) + '" stroke="' + col + '" stroke-width="' + (gp < 5 ? 3 : 1.6) +
+           '" stroke-linecap="round" opacity="' + (gp < 5 ? 0.95 : 0.5) + '"/>';
+      if (gp < 8) {
+        const lx = mx + (Math.abs(uy) > 0.7 ? 12 : 0), ly = my + (Math.abs(uy) > 0.7 ? 0 : -7);
+        g += '<rect x="' + (lx - 8.5) + '" y="' + (ly - 5) + '" width="17" height="10" rx="2" fill="#fff" opacity="0.9"/>';
+        g += '<text x="' + lx + '" y="' + (ly + 3.2) + '" font-size="7.5" font-weight="700" ' +
+             'text-anchor="middle" fill="' + col + '">' + gp.toFixed(1) + '</text>';
+      }
+    }
+  edSvg.innerHTML = g;
+  edGhost = null; edMakeGhost();
+  edReport(vio, rc);
+}
+function edMakeGhost() {
+  const G = document.createElementNS(SVGNS,'g'); G.setAttribute('pointer-events','none');
+  const c = document.createElementNS(SVGNS,'circle'), ring = document.createElementNS(SVGNS,'circle');
+  const bg = document.createElementNS(SVGNS,'rect'), tx = document.createElementNS(SVGNS,'text');
+  tx.setAttribute('font-size','7'); tx.setAttribute('font-weight','700'); bg.setAttribute('rx','2');
+  G.appendChild(c); G.appendChild(ring); G.appendChild(bg); G.appendChild(tx);
+  G.style.display = 'none'; edSvg.appendChild(G);
+  edGhost = { G, c, ring, bg, tx };
+}
+function edHideGhost(){ if (edGhost) edGhost.G.style.display = 'none'; }
+function edShowGhost(p) {
+  if (!edGhost) return;
+  const i = edHit(p), cy = BOARD_H - p.y, r = kRad(edTool);
+  const col = edTool === 'miss' ? '#141414' : COLOR[edTool];
+  if (i >= 0) {
+    const h = edHoles[i], hr = kRad(h.t);
+    edGhost.c.setAttribute('r','0');
+    edGhost.ring.setAttribute('cx',h.x); edGhost.ring.setAttribute('cy',BOARD_H-h.y);
+    edGhost.ring.setAttribute('r',hr+5); edGhost.ring.setAttribute('fill','none');
+    edGhost.ring.setAttribute('stroke',col); edGhost.ring.setAttribute('stroke-width','2.5');
+    edGhost.ring.setAttribute('stroke-dasharray','4 3'); edGhost.ring.setAttribute('opacity','0.9');
+    edLabel(''); edGhost.G.style.display=''; edSvg.style.cursor='pointer'; return;
+  }
+  const why = edWhy(p.x, p.y, edTool, -1), ok = !why.length;
+  edGhost.c.setAttribute('cx',p.x); edGhost.c.setAttribute('cy',cy); edGhost.c.setAttribute('r',r);
+  edGhost.c.setAttribute('fill', ok ? '#141414' : 'var(--err)');
+  edGhost.c.setAttribute('opacity', ok ? '0.35' : '0.30');
+  edGhost.ring.setAttribute('cx',p.x); edGhost.ring.setAttribute('cy',cy);
+  edGhost.ring.setAttribute('r',r+1.5); edGhost.ring.setAttribute('fill','none');
+  edGhost.ring.setAttribute('stroke', ok ? col : 'var(--err)');
+  edGhost.ring.setAttribute('stroke-width', ok ? '1.2' : '2.5');
+  edGhost.ring.setAttribute('stroke-dasharray', ok ? '3 2' : '');
+  edGhost.ring.setAttribute('opacity','0.95');
+  edLabel(ok ? '' : why[0]);
+  edGhost.G.style.display=''; edSvg.style.cursor = ok ? 'crosshair' : 'not-allowed';
+  function edLabel(txt) {
+    if (!txt) { edGhost.tx.textContent=''; edGhost.bg.setAttribute('width','0'); return; }
+    edGhost.tx.textContent = txt;
+    const w = txt.length*7.2+6; let lx = p.x+r+4, ly = cy-r-3;
+    if (lx+w > BOARD_W) lx = p.x-r-4-w;
+    edGhost.bg.setAttribute('x',lx); edGhost.bg.setAttribute('y',ly-8);
+    edGhost.bg.setAttribute('width',w); edGhost.bg.setAttribute('height',11);
+    edGhost.bg.setAttribute('fill','var(--err)'); edGhost.bg.setAttribute('opacity','0.92');
+    edGhost.tx.setAttribute('x',lx+3); edGhost.tx.setAttribute('y',ly); edGhost.tx.setAttribute('fill','#fff');
+  }
+}
+
+function edReport(vio, rc) {
+  const bad = [];
+  edHoles.forEach((h,i) => { if (vio[i].length) bad.push([...new Set(vio[i]
+        .map(x => x.replace(/\uff08[^\uff09]*\uff09/, '')))]); });
+  const msgs = [];
+  if (!edHoles.length) msgs.push(['warn','穴がありません。盤をクリックして置いてください']);
+  else if (!bad.length) msgs.push(['ok','3Dプリント上の問題はありません（'+edHoles.length+' 個）']);
+  else { const gp = {}; bad.forEach(w => w.forEach(x => gp[x] = (gp[x]||0)+1));
+    msgs.push(['err','赤い穴が '+bad.length+' 個あります']);
+    Object.keys(gp).forEach(k => msgs.push(['err','　・'+k+'：'+gp[k]+'個'])); }
+  if (!rc.ok && edHoles.length) msgs.push(['err','スタート位置（左下）が穴の中にあります']);
+  // 【肉厚】
+  if (edHoles.length >= 2) {
+    const mw = edMinWeb();
+    let ov = 0;
+    for (let i=0;i<edHoles.length;i++) for (let j=i+1;j<edHoles.length;j++)
+      if (edGap(edHoles[i], edHoles[j]) < 0) ov++;
+    if (isFinite(mw.mm)) {
+      const cls = mw.mm < HOLE_WEB_MIN - 0.05 ? 'err' : mw.mm < 2.5 ? 'warn' : 'ok';
+      msgs.push([cls, '一番せまい肉厚：<b>' + mw.mm.toFixed(1) +
+        ' mm</b>　（そこの通り道も ' + mw.mm.toFixed(1) + ' mm）' +
+        (mw.mm < 2.5 ? '　← 事実上の壁' : '')]);
+    }
+    if (ov) msgs.push(['ok', '重なっているペア：<b>' + ov +
+      '</b> 組（ひょうたん形の長穴になります）']);
+  }
+  const cnt = {}; edHoles.forEach(h => { if (h.t !== 'miss') cnt[h.t] = (cnt[h.t]||0)+1; });
+  const dup = [], lack = [];
+  KIND.slice(1).forEach(k => { if (!cnt[k.t]) lack.push(k.label); else if (cnt[k.t] > 1) dup.push(k.label+'×'+cnt[k.t]); });
+  if (dup.length) msgs.push(['err','番号が重複：'+dup.join('、')]);
+  if (lack.length) msgs.push(['warn','置いていない番号：'+lack.join('、')]);
+  if (!dup.length && !lack.length) msgs.push(['ok','番号①〜⑤ が 1個ずつ揃っています']);
+  $('edChecks').innerHTML = msgs.map(m => '<div class="msg '+m[0]+'">'+m[1]+'</div>').join('');
+
+  const tb = $('edTbl').querySelector('tbody'); tb.innerHTML = '';
+  const diff = edDrag ? edDiff : (edDiff = edDifficulty());
+  const nums = edHoles.filter(h => h.t !== 'miss')
+    .sort((a,b) => NO[a.t] - NO[b.t]);
+  const seq = [];
+  nums.forEach(h => {
+    const d = diff ? diff.get(h) : null, ok = d != null;
+    if (ok) seq.push({h, d});
+    tb.insertAdjacentHTML('beforeend', '<tr><td>'+kLabel(h.t)+'</td>'+
+      '<td class="num">'+Math.round(h.x)+', '+Math.round(h.y)+'</td>'+
+      '<td class="num">'+(ok ? d.toFixed(1)+'mm' : '—')+'</td>'+
+      '<td class="num">'+edCrowd(h)+' 個</td>'+
+      '<td style="color:var(--'+(ok?'ok':'err')+')">'+(ok?'届く':'届かない')+'</td></tr>');
+  });
+  if (!nums.length) tb.innerHTML = '<tr><td colspan="5" style="color:var(--muted)">番号穴がありません</td></tr>';
+  const old = $('edSeq'); if (old) old.remove();
+  if (seq.length >= 2) {
+    const wrong = [];
+    for (let i=1;i<seq.length;i++) if (seq[i].d > seq[i-1].d + 0.4)
+      wrong.push(kLabel(seq[i-1].h.t)+'→'+kLabel(seq[i].h.t));
+    const order = seq.slice().sort((a,b)=>b.d-a.d).map(x=>kLabel(x.h.t)).join(' → ');
+    const el = document.createElement('div'); el.id = 'edSeq';
+    el.className = 'msg ' + (wrong.length ? 'warn' : 'ok'); el.style.marginTop = '8px';
+    el.innerHTML = wrong.length
+      ? '番号順に難しくなっていません（'+wrong.join('、')+' で逆転）。やさしい順は <b>'+order+'</b>'
+      : '番号順に難しくなっています';
+    tb.parentElement.parentElement.insertBefore(el, tb.parentElement.nextSibling);
+  }
+  const area = edHoles.reduce((a,h) => a + Math.PI*kRad(h.t)*kRad(h.t), 0);
+  $('edStats').innerHTML = '穴 <b>'+edHoles.length+'</b> 個（はずれ '+
+    edHoles.filter(h=>h.t==='miss').length+' ／ 番号 '+nums.length+'）　'+
+    '穴の面積は盤の <b>'+(100*area/(BOARD_W*BOARD_H)).toFixed(1)+'%</b>'+
+    ' <span style="color:var(--muted)">（はずれ穴 φ29・番号穴 φ24' +
+    (edHoles.some((h,i)=>edHoles.some((o,j)=>j>i&&edGap(h,o)<0)) ? '。重なり分は引いていません' : '') +
+    '）</span>';
+}
+
+function edPos(ev) {
+  const r = edSvg.getBoundingClientRect();
+  return { x: Math.round((ev.clientX-r.left)/r.width*BOARD_W),
+           y: Math.round(BOARD_H - (ev.clientY-r.top)/r.height*BOARD_H) };
+}
+/* 重なった場所では「中心が一番近い穴」を選ぶ。
+   配列の後ろから探すだけだと、下になった穴を永遠に掴めない。 */
+function edHit(p) {
+  let best = -1, bd = Infinity;
+  for (let i = 0; i < edHoles.length; i++) {
+    const d = Math.hypot(edHoles[i].x-p.x, edHoles[i].y-p.y);
+    if (d <= kRad(edHoles[i].t)+2 && d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+edSvg.addEventListener('pointerdown', e => {
+  if (e.button === 2) return;
+  const p = edPos(e), i = edHit(p); edMoved = false;
+  if (edTool === 'kesu') { if (i >= 0) { edSnap(); edHoles.splice(i,1); edDiff = null; edRender(); } return; }
+  if (i >= 0) { edSnap(); edDrag = { i, dx: edHoles[i].x-p.x, dy: edHoles[i].y-p.y }; }
+  else { if (edWhy(p.x,p.y,edTool,-1).length) return;
+         edSnap(); edHoles.push({x:p.x, y:p.y, t:edTool}); edRender(); }
+});
+edSvg.addEventListener('pointermove', e => { if (!edDrag && edTool !== 'kesu') edShowGhost(edPos(e)); });
+edSvg.addEventListener('pointerleave', () => { edHideGhost(); edSvg.style.cursor='crosshair'; });
+addEventListener('pointermove', e => {
+  if (!edDrag) return;
+  const p = edPos(e), h = edHoles[edDrag.i];
+  const nx = Math.round(p.x+edDrag.dx), ny = Math.round(p.y+edDrag.dy);
+  if (nx !== h.x || ny !== h.y) edMoved = true;
+  h.x = nx; h.y = ny; edRender();
+});
+addEventListener('pointerup', e => {
+  if (edDrag && !edMoved) {
+    const h = edHoles[edDrag.i];
+    if (e && e.shiftKey) { const k = KIND.findIndex(k => k.t === h.t); h.t = KIND[(k+1)%KIND.length].t; }
+    else h.t = edTool;
+    edDrag = null; edDiff = null; edRender(); return;
+  }
+  if (edDrag) { edDrag = null; edDiff = null; edRender(); }
+});
+edSvg.addEventListener('contextmenu', e => {
+  e.preventDefault(); const i = edHit(edPos(e));
+  if (i >= 0) { edSnap(); edHoles.splice(i,1); edRender(); }
+});
+addEventListener('keydown', e => {
+  if ($('editView').style.display === 'none') return;
+  if (e.key === 'z' || e.key === 'Z') { const u = edUndo.pop(); if (u) { edHoles = JSON.parse(u); edRender(); } }
+});
+
+$('edTools').innerHTML = KIND.map(k =>
+  '<button class="tool'+(k.t===edTool?' sel':'')+'" data-t="'+k.t+'">'+
+  '<i style="background:'+(k.t==='miss'?'#141414':COLOR[k.t])+'"></i>'+k.label+
+  ' <span style="color:var(--muted);font-size:11px">φ'+HOLE_D[k.t]+'</span></button>').join('') + '<button class="tool" data-t="kesu">けす</button>';
+$('edTools').addEventListener('click', e => {
+  const b = e.target.closest('.tool'); if (!b) return;
+  edTool = b.dataset.t;
+  [...$('edTools').children].forEach(c => c.classList.toggle('sel', c.dataset.t === edTool));
+  edHideGhost();
+});
+
+function edSyncWeb() {
+  HOLE_WEB_MIN = +$('edWeb').value;
+  ALLOW_MERGE  = $('edMerge').checked;
+  $('edWebOut').textContent = HOLE_WEB_MIN.toFixed(1) + ' mm';
+  const g = HOLE_WEB_MIN;
+  // 層のビード（押出幅 0.45mm）の本数で見る。
+  // 0.78〜0.90 と 1.5〜1.6mm は本数が切り替わる帯なので避ける。
+  $('edWebNote').innerHTML =
+      g >= 6   ? '余裕あり。絞ると壁になります'
+    : g >= 4   ? '印刷は楽。かなり難しい通り道'
+    : g >= 3   ? '<b>推奨下限</b>（面取り0.4mmを引いても天面 2.2mm）'
+    : g >= 2.5 ? '面取りを入れないなら OK。<b>テストピースで確かめてから</b>'
+    : '<b style="color:var(--warn)">幾何の限界</b>（押出幅×4本）。安全な設計値ではありません。' +
+      'ここまで絞るなら、素直に「穴を重ねる」方が安全です';
+  edDiff = null; edRender();
+}
+$('edWeb').addEventListener('input', edSyncWeb);
+$('edMerge').addEventListener('change', edSyncWeb);
+
+$('edNum').addEventListener('click', () => {
+  edSnap();
+  let picked = edHoles.filter(h => h.t !== 'miss');
+  if (picked.length < 5) {
+    const rest = edHoles.filter(h => h.t === 'miss').map(h => ({h, c:edCrowd(h)})).sort((a,b)=>a.c-b.c);
+    while (picked.length < 5 && rest.length) picked.push(rest.shift().h);
+  }
+  if (picked.length > 5) { picked.sort((a,b)=>edCrowd(a)-edCrowd(b));
+    picked.slice(5).forEach(h => h.t = 'miss'); picked = picked.slice(0,5); }
+  picked.forEach((h,i) => h.t = KIND[i+1].t);
+  const d = edDifficulty();
+  picked.sort((a,b) => { const da=d.get(a), db=d.get(b);
+    if (da==null) return 1; if (db==null) return -1; return db-da; });
+  picked.forEach((h,i) => h.t = KIND[i+1].t);
+  edDiff = null; edRender();
+});
+$('edClear').addEventListener('click', () => { edSnap(); edHoles = []; edDiff = null; edRender(); });
+$('edAuto').addEventListener('click', () => {
+  edSnap(); BOARD.fixed = null; rebuildBoard();
+  edHoles = HOLE_LIST.map(h => ({ x:Math.round(h.x), y:Math.round(h.y), t:h.t }));
+  edDiff = null; edRender();
+});
+$('edHon').addEventListener('click', () => { edSnap(); edHoles = HONMONO.map(h => ({x:h.x, y:h.y, t:h.t})); edDiff = null; edRender(); });
+$('edJson').addEventListener('click', () => { $('edOut').value = JSON.stringify(edHoles); });
+$('edLoad').addEventListener('click', () => {
+  try { const v = JSON.parse($('edOut').value);
+    if (!Array.isArray(v)) throw new Error('配列ではありません');
+    const MAP = { n1:'blue', n2:'green', n3:'yellow', n4:'red', n5:'gold' };
+    edSnap();
+    edHoles = v.map(h => ({ x:h.x, y:h.y, t: MAP[h.t] || (HOLE_D[h.t] ? h.t : 'miss') }));
+    edDiff = null; edRender();
+  } catch (e) { alert('読み込めません: ' + e.message); }
+});
+$('edScad').addEventListener('click', () => {
+  const miss = edHoles.filter(h => h.t === 'miss');
+  const nums = edHoles.filter(h => h.t !== 'miss').sort((a,b) => NO[a.t]-NO[b.t]);
+  $('edOut').value = [
+    '// studio.html から出力（設計図の board_layout.scad と入れかえる）',
+    '// 最低肉厚の設定 = ' + HOLE_WEB_MIN.toFixed(1) + 'mm' +
+      (ALLOW_MERGE ? '（穴の重なりを許可、最小重なり ' + MERGE_MIN + 'mm）' : '') +
+      '　実際の最小肉厚 = ' +
+      (isFinite(edMinWeb().mm) ? edMinWeb().mm.toFixed(1) + 'mm' : '—'),
+    'MISS_HOLE_D = ' + HOLE_D.miss + ';',
+    'NUM_HOLE_D  = ' + HOLE_D.blue + ';',
+    '',
+    'MISS_HOLES = ['
+  ].concat(miss.map(h => '  [ '+h.x+', '+h.y+' ],'))
+   .concat(['];', '', '// [x, y, 段番号]', 'NUM_HOLES = ['])
+   .concat(nums.map(h => '  [ '+h.x+', '+h.y+', '+NO[h.t]+' ],'))
+   .concat(['];']).join('\n');
+});
+
+/* ---- タブ切替 ---- */
+function showEdit() {
+  $('editView').style.display = 'grid'; $('playView').style.display = 'none';
+  edSyncWeb();
+  $('tabEdit').classList.add('on'); $('tabPlay').classList.remove('on');
+  if (!edHoles.length) edHoles = HOLE_LIST.map(h => ({ x:Math.round(h.x), y:Math.round(h.y), t:h.t }));
+  edDiff = null; edRender();
+}
+function showPlay(apply) {
+  if (apply && edHoles.length) { BOARD.fixed = edHoles.map(h => ({x:h.x,y:h.y,t:h.t})); rebuildBoard(); resetPlay(); }
+  $('editView').style.display = 'none'; $('playView').style.display = 'grid';
+  $('tabPlay').classList.add('on'); $('tabEdit').classList.remove('on');
+}
+edSyncWeb();
+$('tabEdit').addEventListener('click', () => showEdit());
+$('tabPlay').addEventListener('click', () => showPlay(true));
+$('edPlay').addEventListener('click', () => showPlay(true));
+
+syncPar(); resetPlay(); requestAnimationFrame(loop);
+</script>
+</body>
+</html>
